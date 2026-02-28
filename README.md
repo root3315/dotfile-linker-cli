@@ -42,6 +42,7 @@ python3 dotfile-linker.py <command> [options]
 | `-d, --dotfile-dir PATH` | Source directory (default: `~/.dotfiles`)    |
 | `-n, --dry-run`   | Show what would be done without changing anything    |
 | `-f, --force`     | Overwrite existing files by backing them up first    |
+| `-p, --pattern PATTERN` | Glob pattern to filter dotfiles by name (default: `*`) |
 | `-V, --version`   | Print version and exit                               |
 
 ### Examples
@@ -62,6 +63,15 @@ python3 dotfile-linker.py link bashrc --force
 # Use a custom dotfile directory
 python3 dotfile-linker.py -d ~/projects/my-dots status
 
+# Link only shell-related configs
+python3 dotfile-linker.py link --pattern '*shrc'
+
+# Link only editor configs
+python3 dotfile-linker.py link --pattern '*.vim'
+
+# Use a pattern with status check
+python3 dotfile-linker.py status --pattern 'git*'
+
 # Remove all symlinks and restore backed-up originals
 python3 dotfile-linker.py unlink
 
@@ -72,6 +82,8 @@ python3 dotfile-linker.py status
 ## How it works
 
 1. The tool scans the source directory (`~/.dotfiles` by default) for files.
+   You can filter which files are discovered using the `--pattern` flag with
+   standard glob syntax (e.g., `*shrc`, `*.vim`, `git*`).
 2. Each file is mapped to a target in your home directory:
    - Files starting with `.` (e.g. `.bashrc`) link to `~/.bashrc`.
    - Files without a leading dot (e.g. `bashrc`) also link to `~/.bashrc`.

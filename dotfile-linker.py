@@ -2,6 +2,7 @@
 """dotfile-linker: Symlink your dotfiles to the right places with zero friction."""
 
 import argparse
+import fnmatch
 import os
 import shutil
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 VERSION = "1.0.0"
 DEFAULT_SOURCE_DIR = Path.home() / ".dotfiles"
 BACKUP_SUFFIX = "dotfile-backup"
+DEFAULT_NAME_PATTERN = "*"
 
 
 def parse_args(argv=None):
@@ -48,6 +50,13 @@ def parse_args(argv=None):
         nargs="*",
         help="Specific dotfiles to link (default: all found in dotfile dir)",
     )
+    link_p.add_argument(
+        "-p",
+        "--pattern",
+        type=str,
+        default=DEFAULT_NAME_PATTERN,
+        help=f"Glob pattern to filter dotfiles by name (default: '{DEFAULT_NAME_PATTERN}', matches all)",
+    )
 
     unlink_p = sub.add_parser("unlink", help="Remove symlinks and restore backups if any")
     unlink_p.add_argument(
@@ -55,19 +64,43 @@ def parse_args(argv=None):
         nargs="*",
         help="Specific dotfiles to unlink (default: all found in dotfile dir)",
     )
+    unlink_p.add_argument(
+        "-p",
+        "--pattern",
+        type=str,
+        default=DEFAULT_NAME_PATTERN,
+        help=f"Glob pattern to filter dotfiles by name (default: '{DEFAULT_NAME_PATTERN}', matches all)",
+    )
 
-    sub.add_parser("status", help="Show current symlink status")
-    sub.add_parser("list", help="List dotfiles available for linking")
+    status_p = sub.add_parser("status", help="Show current symlink status")
+    status_p.add_argument(
+        "-p",
+        "--pattern",
+        type=str,
+        default=DEFAULT_NAME_PATTERN,
+        help=f"Glob pattern to filter dotfiles by name (default: '{DEFAULT_NAME_PATTERN}', matches all)",
+    )
+
+    list_p = sub.add_parser("list", help="List dotfiles available for linking")
+    list_p.add_argument(
+        "-p",
+        "--pattern",
+        type=str,
+        default=DEFAULT_NAME_PATTERN,
+        help=f"Glob pattern to filter dotfiles by name (default: '{DEFAULT_NAME_PATTERN}', matches all)",
+    )
 
     return parser.parse_args(argv)
 
 
-def discover_dotfiles(source_dir):
-    """Return a dict mapping {target_path: source_path} for every file in source_dir."""
+def discover_dotfiles(source_dir, pattern=DEFAULT_NAME_PATTERN):
+    """Return a dict mapping {target_path: source_path} for every file in source_dir matching the pattern."""
     mapping = {}
     if not source_dir.is_dir():
         return mapping
     for entry in sorted(source_dir.iterdir()):
+        if not fnmatch.fnmatch(entry.name, pattern):
+            continue
         if entry.name.startswith("."):
             target = Path.home() / entry.name
         else:
@@ -244,7 +277,7 @@ def main():
     source_dir = args.dotfile_dir.expanduser().resolve()
 
     if args.command in ("link", "unlink", "status", "list"):
-        mapping = discover_dotfiles(source_dir)
+        mapping = discover_dotfiles(source_dir, pattern=args.pattern)
 
     if args.command == "link":
         selected = filter_selected(mapping, args.files)
